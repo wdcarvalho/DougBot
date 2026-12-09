@@ -2910,8 +2910,8 @@ function ChannelView({
         stopText: `${t("run.stopAgent", stopGrammar)} · Esc`,
         onStop: () => stopRun(stopTarget),
         // In an agent's DM its pane's "Parar" stops it (docs/adr/doug-0055-redesign-vidro.md): the box keeps its voice
-        // button. A group has no pane: its send still turns into stop.
-        stopInPane: Boolean(chrome?.dmAgentId),
+        // button while that pane is open. Closed, the box takes the stop: the DM otherwise had no visible button.
+        stopInPane: Boolean(chrome?.dmAgentId && dmSidebar.open),
       }
     : null;
   // The round button's count (red for a mention of me), and its label: how many, who spoke, who is writing now.
@@ -5283,6 +5283,7 @@ function ActivityBar({
   const { org, me } = useOrg();
   const secondaryReady = useContext(SecondaryReadyContext);
   const dir = useDirectory(org.id);
+  const { canStop, stop: stopRun } = useStopRun();
   // The returns agents set here (a thread's own, else the main timeline's): the bar holds them while nobody works.
   const returns = returnsHere(useFollowUps(org.id, channelId, secondaryReady).data, threadId);
   const all = useStreams(
@@ -5632,6 +5633,9 @@ function ActivityBar({
               <CalmTyping
                 agentId={working[0]?.agentId ?? heard.find((c) => c.status === "asking")?.agentId ?? longWorkingAgentId}
                 label={t("channel.writing")}
+                {...(working[0] && isStoppable(working[0]) && canStop(working[0])
+                  ? { run: working[0], onStop: stopRun }
+                  : {})}
               />
             ) : working.length === 1 && typers.length === 0 ? (
               <InlineWorkLine

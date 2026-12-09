@@ -654,6 +654,14 @@ html:not([data-pointer]) .reply-skill-btn:focus-visible {
   background: none;
   box-shadow: none;
 }
+/* A stuck run the reader may stop: the same pixel stop as the bar's, on the quiet line. */
+.calm-typing .stop-run-wrap {
+  margin-left: 2px;
+}
+.calm-typing .stop-run {
+  width: 20px;
+  height: 20px;
+}
 .calm-typing__bot {
   display: inline-flex;
   align-items: center;

@@ -4,7 +4,7 @@ import { setupDom } from "@dougbot/ui/testing/dom";
 setupDom();
 
 import { act, cleanup, within } from "@testing-library/react";
-import { ADA_ID, createFakeApi, ENG_ID, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, createFakeApi, ENG_ID, ORG_ID, seedDm, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
@@ -84,6 +84,28 @@ describe("while it works its quiet line alone says it: no row in the conversatio
     // One line for both (the owner, 27 November 2026): no clock and no stop there.
     expect(line()?.querySelector(".stop-run")).toBeNull();
   });
+});
+
+const openDm = async () => {
+  const state = seedState();
+  const org = state.me?.organizations[0];
+  if (org) org.mode = "personal";
+  const dmId = seedDm(state, { type: "agent", id: ADA_ID });
+  const r = await renderApp(`/org/${ORG_ID}/dm/agent/${ADA_ID}`, { api: createFakeApi(state) });
+  await settle(5);
+  const socket = r.sockets.last();
+  await act(async () => socket.open());
+  await settle(2);
+  const ev = (event: Record<string, unknown>) =>
+    act(async () => socket.push({ type: "event", channelId: dmId, event: { channelId: dmId, ...event } }));
+  return { state, ev };
+};
+
+test("in an agent DM with the side pane closed, the composer carries the stop", async () => {
+  const { ev } = await openDm();
+  await writing(ev);
+  // The pane is closed: without its "Parar", the box used to show no way to stop a running answer.
+  expect(screen().getByRole("button", { name: "Parar a Ada" })).toBeTruthy();
 });
 
 test("the composer's own stop is there while she works", async () => {

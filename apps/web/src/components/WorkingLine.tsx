@@ -1,4 +1,4 @@
-import { elapsedClock } from "@dougbot/client";
+import { elapsedClock, type LiveRun } from "@dougbot/client";
 import {
   type ActivityEntry,
   activityVerb,
@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { AgentAvatar, AgentWho } from "@/components/AgentAvatar";
 import { useOrg } from "@/components/org-context";
 import { WaitMark } from "@/components/RequestCard";
+import { StopButton } from "@/components/StopRun";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useIsDarkTheme } from "@/lib/theme";
 import "./reply-card.css";
@@ -112,7 +113,18 @@ export function TypingMark() {
  * borderless hopping Doug mascot beside three small pulsing dots under the last message, its words for a screen
  * reader alone. No border, no pill, no step, no clock, no name.
  */
-export function CalmTyping({ agentId, label }: { agentId?: string | null; label: string }) {
+export function CalmTyping({
+  agentId,
+  label,
+  run,
+  onStop,
+}: {
+  agentId?: string | null;
+  label: string;
+  /** The run behind the dots, when it is one a person may stop (the calm line then carries "Parar"). */
+  run?: LiveRun;
+  onStop?: (r: LiveRun) => void;
+}) {
   const dark = useIsDarkTheme();
   const { org } = useOrg();
   const dir = useDirectory(org.id);
@@ -124,7 +136,7 @@ export function CalmTyping({ agentId, label }: { agentId?: string | null; label:
     agent.name.trim().toLowerCase() === "doug" ||
     agent.handle?.toLowerCase() === "doug";
   return (
-    <div className="calm-typing" role="status">
+    <div className="calm-typing">
       <span className="calm-typing__bot" aria-hidden="true">
         {isDoug ? (
           <DougFace size={11} art="head" face="thinking" alive dark={dark} />
@@ -137,7 +149,10 @@ export function CalmTyping({ agentId, label }: { agentId?: string | null; label:
         <span />
         <span />
       </span>
-      <span className="ac-visually-hidden">{label}</span>
+      <span className="ac-visually-hidden" role="status">
+        {label}
+      </span>
+      {run && onStop && <StopButton run={run} onStop={onStop} place="calm" />}
     </div>
   );
 }
