@@ -1,12 +1,13 @@
 import { and, type Database, eq, gte, inArray, ne, schema, sql } from "@dougbot/db";
 import { catalogModelOf, MODEL_CATALOG, nanoUsdToUsd, planModelPricesOf } from "@dougbot/providers";
 import { listChannels, requireChannelAccess } from "./channels";
+import { sessionWindowAt } from "./conversation-sessions";
 import { apiNano } from "./plan-usage";
 import { getThread } from "./threads";
 import { canViewCost } from "./usage";
 import { WEB_USAGE_PROVIDER } from "./web-tools";
 
-const { usageRecords, agentRuns, organizationSettings } = schema;
+const { usageRecords, agentRuns, organizationSettings, agents, channelMembers } = schema;
 
 /**
  * What one conversation, one task or one sidebar section spent: the tokens every model call of its agent runs read and
@@ -199,7 +200,12 @@ export async function usageForRuns(
   return out;
 }
 
-/** What a conversation's model calls used: a thread's runs, or a channel's top-level ones. */
+/**
+ * What the current session's model calls used: a thread's runs, or the channel's top-level ones, made since the last
+ * "Nova sessão" boundary (all of them when the conversation never had one). A run belongs to the session it was
+ * created in, as its context does, so a run held from the session before stays out of this one's total. The cost is
+ * the recorded one, not a delta.
+ */
 export async function conversationUsage(
   db: Database,
   actorId: string,
@@ -216,6 +222,8 @@ export async function conversationUsage(
     await requireChannelAccess(db, actorId, orgId, channelId);
   }
   const money = await canViewCost(db, actorId, orgId);
+  // The session open now: its runs are the ones created at or after its boundary (none before the first boundary).
+  const window = await sessionWindowAt(db, orgId, channelId, new Date()).catch(() => null);
   const rows = await db
     .select({
       model: usageRecords.model,
@@ -237,6 +245,7 @@ export async function conversationUsage(
         ne(usageRecords.provider, WEB_USAGE_PROVIDER),
         eq(agentRuns.channelId, channelId),
         threadId ? eq(agentRuns.threadRootId, threadId) : eq(agentRuns.threadRootId, agentRuns.triggerMessageId),
+        window ? gte(agentRuns.createdAt, window.from) : undefined,
       ),
     )
     .groupBy(usageRecords.model, usageRecords.provider, usageRecords.billedTo);
@@ -431,4 +440,87 @@ export async function sidebarUsage(
       return { key, usage: summary.tokens === 0 ? EMPTY_USAGE : finishModels(summary) };
     }),
   };
+}
+
+/** One bot in a conversation, with what it used over the last seven days (all its conversations). */
+export interface BotUsageView {
+  agentId: string;
+  name: string;
+  usage: UsageSummary;
+}
+
+/**
+ * Each agent in this conversation and what it used over the last seven days, across all its conversations: the
+ * accumulated amount that belongs to the bot, not to one channel. Money follows the same rule as everything else
+ * (`view_usage`), and a plan's amount is a list-price estimate. No call: the app draws nothing for that bot.
+ */
+export async function botsUsage(
+  db: Database,
+  actorId: string,
+  orgId: string,
+  channelId: string,
+  now = new Date(),
+): Promise<{ from: string; bots: BotUsageView[] }> {
+  await requireChannelAccess(db, actorId, orgId, channelId);
+  const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const money = await canViewCost(db, actorId, orgId);
+  const members = await db
+    .select({ id: agents.id, name: agents.name })
+    .from(channelMembers)
+    .innerJoin(agents, eq(agents.id, channelMembers.agentId))
+    .where(and(eq(channelMembers.orgId, orgId), eq(channelMembers.channelId, channelId)));
+  if (members.length === 0) return { from: from.toISOString(), bots: [] };
+  const names = new Map(members.map((member) => [member.id, member.name]));
+  const rows = await db
+    .select({
+      agentId: usageRecords.agentId,
+      model: usageRecords.model,
+      provider: usageRecords.provider,
+      billedTo: usageRecords.billedTo,
+      calls: sql<number>`count(*)::int`,
+      input: sql<string>`coalesce(sum(${usageRecords.inputTokens}), 0)`,
+      output: sql<string>`coalesce(sum(${usageRecords.outputTokens}), 0)`,
+      cacheRead: sql<string>`coalesce(sum(${usageRecords.cacheReadTokens}), 0)`,
+      cacheWrite: sql<string>`coalesce(sum(${usageRecords.cacheWriteTokens}), 0)`,
+      cost: sql<string>`coalesce(sum(${usageRecords.costNanoUsd}), 0)`,
+    })
+    .from(usageRecords)
+    .where(
+      and(
+        eq(usageRecords.orgId, orgId),
+        eq(usageRecords.kind, "agent"),
+        ne(usageRecords.provider, WEB_USAGE_PROVIDER),
+        inArray(usageRecords.agentId, [...names.keys()]),
+        gte(usageRecords.createdAt, from),
+      ),
+    )
+    .groupBy(usageRecords.agentId, usageRecords.model, usageRecords.provider, usageRecords.billedTo);
+  const grouped = new Map<string, UsageRow[]>();
+  for (const row of rows) {
+    if (!row.agentId) continue;
+    const list = grouped.get(row.agentId) ?? [];
+    list.push({
+      runId: null,
+      model: row.model,
+      provider: row.provider,
+      plan: row.billedTo === "plan",
+      calls: num(row.calls),
+      input: num(row.input),
+      output: num(row.output),
+      cacheRead: num(row.cacheRead),
+      cacheWrite: num(row.cacheWrite),
+      costNano: num(row.cost),
+    });
+    grouped.set(row.agentId, list);
+  }
+  const bots = [...grouped].map(([agentId, list]) => {
+    const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money);
+    return {
+      agentId,
+      name: names.get(agentId) ?? "",
+      usage: summary.tokens === 0 ? EMPTY_USAGE : finishModels(summary),
+    };
+  });
+  bots.sort((a, b) => b.usage.tokens - a.usage.tokens || a.name.localeCompare(b.name));
+  return { from: from.toISOString(), bots };
 }

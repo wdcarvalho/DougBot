@@ -1,4 +1,4 @@
-import { conversationUsage, sectionsUsage, sidebarUsage } from "@dougbot/engine";
+import { botsUsage, conversationUsage, sectionsUsage, sidebarUsage } from "@dougbot/engine";
 import { createRoute, z } from "@hono/zod-openapi";
 import { type AppDeps, body, createAppRouter, errors, json, OrgParams, security } from "./context";
 
@@ -75,6 +75,41 @@ export function usageSummaryRoutes(deps: AppDeps) {
         }),
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/organizations/{orgId}/usage/bots",
+      tags,
+      security,
+      summary: "Each bot in a conversation and what it used in the last 7 days",
+      description:
+        "One entry per agent in the conversation, with the model calls of all its conversations over the last seven days: an API call's real cost, or a plan's tokens at list prices (`estimated`). Money only for who may see it.",
+      request: {
+        params: OrgParams,
+        query: z.object({ channelId: z.uuid().openapi({ description: "The conversation whose agents are listed." }) }),
+      },
+      responses: {
+        200: json(
+          z.object({
+            from: z.string().openapi({ description: "The start of the seven days, UTC instant." }),
+            bots: z.array(
+              z.object({
+                agentId: z.uuid(),
+                name: z.string(),
+                usage: UsageSummary,
+              }),
+            ),
+          }),
+        ),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const { orgId } = c.req.valid("param");
+      return c.json(await botsUsage(deps.db, c.get("user").id, orgId, c.req.valid("query").channelId), 200);
     },
   );
 

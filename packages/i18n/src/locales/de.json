@@ -21396,6 +21396,12 @@
     }
   },
   "usageSummary": {
+    "session": "Sitzungsnutzung",
+    "consumption": "Verbrauch",
+    "rate": "Tarif",
+    "perMillion": "pro Million Tokens",
+    "estimate": "Schätzung",
+    "last7Days": "in den letzten 7 Tagen",
     "input": "Eingabe",
     "output": "Ausgabe",
     "today": "Heute",

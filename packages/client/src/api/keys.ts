@@ -305,6 +305,8 @@ export const keys = {
   /** What a conversation used; a thread's sits under its channel's, so one invalidation refreshes both. */
   conversationUsage: (orgId: string, channelId: string, threadId?: string | null) =>
     ["org", orgId, "usage-conversation", channelId, threadId ?? "main"] as const,
+  /** Each bot in a conversation and its use over the last seven days. */
+  botsUsage: (orgId: string, channelId: string) => ["org", orgId, "usage-bots", channelId] as const,
   /** Each sidebar section's use today. */
   sectionUsage: (orgId: string) => ["org", orgId, "usage-sections"] as const,
   /** The lab sidebar's sections, by the signature of their keys and channels. */

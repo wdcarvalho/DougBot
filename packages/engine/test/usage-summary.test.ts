@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq, schema } from "@dougbot/db";
-import { conversationUsage, sectionsUsage, usageForRuns } from "../src";
+import { botsUsage, conversationUsage, sectionsUsage, usageForRuns } from "../src";
 import { addMember, type Fixture, setup } from "./fixtures";
 
 /**
@@ -15,7 +15,13 @@ afterEach(async () => {
   await current?.close();
 });
 
-async function run(input: { agentId: string; channelId: string; threadRootId?: string; triggerMessageId?: string }) {
+async function run(input: {
+  agentId: string;
+  channelId: string;
+  threadRootId?: string;
+  triggerMessageId?: string;
+  createdAt?: Date;
+}) {
   const triggerMessageId = input.triggerMessageId ?? crypto.randomUUID();
   const [row] = await f.db
     .insert(schema.agentRuns)
@@ -27,9 +33,27 @@ async function run(input: { agentId: string; channelId: string; threadRootId?: s
       triggerMessageId,
       trigger: "mention",
       hop: 1,
+      ...(input.createdAt ? { createdAt: input.createdAt } : {}),
     })
     .returning({ id: schema.agentRuns.id, threadRootId: schema.agentRuns.threadRootId });
   return row as { id: string; threadRootId: string };
+}
+
+/** One agent run's usage: tokens in and out, and its cost in nano-USD. */
+async function used(runId: string, agentId: string, input: number, output: number, costNanoUsd: number) {
+  await f.db.insert(schema.usageRecords).values({
+    orgId: f.org.id,
+    agentId,
+    kind: "agent",
+    runId,
+    provider: "anthropic",
+    model: "claude-sonnet-5-5",
+    requestedModel: "claude-sonnet-5-5",
+    inputTokens: input,
+    outputTokens: output,
+    costNanoUsd,
+    billedTo: "org",
+  });
 }
 
 test("a conversation's API cost is exact and a thread's plan tokens are a list-price estimate", async () => {
@@ -160,4 +184,41 @@ test("a section totals today's use of the channels the reader sees, and of no ot
   expect(section?.usage.tokens).toBe(110);
   // A member sees tokens, never money (ADR 0063).
   expect(section?.usage.costUsd).toBeNull();
+});
+
+test("a conversation's use starts at its last session boundary", async () => {
+  f = await setup();
+  const earlier = await run({
+    agentId: f.agent.id,
+    channelId: f.general.id,
+    createdAt: new Date(Date.now() - 60_000),
+  });
+  await used(earlier.id, f.agent.id, 1000, 100, 1_000_000_000);
+  await f.db.insert(schema.conversationSessions).values({
+    id: crypto.randomUUID(),
+    orgId: f.org.id,
+    channelId: f.general.id,
+    startedBy: f.owner.id,
+    startedAt: new Date(Date.now() - 30_000),
+  });
+  const current = await run({ agentId: f.agent.id, channelId: f.general.id });
+  await used(current.id, f.agent.id, 200, 20, 300_000_000);
+
+  const usage = await conversationUsage(f.db, f.owner.id, f.org.id, { channelId: f.general.id });
+  // The run made before "Nova sessão" belongs to the session before: its 1100 tokens stay out of this one.
+  expect(usage.tokens).toBe(220);
+  expect(usage.costUsd).toBeCloseTo(0.3, 9);
+  expect(usage.estimated).toBe(false);
+});
+
+test("each bot in the conversation carries what it used over the last seven days", async () => {
+  f = await setup();
+  const top = await run({ agentId: f.agent.id, channelId: f.general.id });
+  await used(top.id, f.agent.id, 1000, 200, 1_000_000_000);
+
+  const bots = await botsUsage(f.db, f.owner.id, f.org.id, f.general.id);
+  expect(bots.bots.map((bot) => bot.name)).toEqual([f.agent.name]);
+  expect(bots.bots[0]?.usage.tokens).toBe(1200);
+  expect(bots.bots[0]?.usage.costUsd).toBe(1);
+  expect(bots.bots[0]?.usage.estimated).toBe(false);
 });

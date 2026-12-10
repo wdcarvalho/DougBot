@@ -177,6 +177,7 @@ import type {
   BlockPipelinePlan,
   BlockPipelinePlanInput,
   BlockState,
+  BotUsage,
   BrainEffort,
   BrainKind,
   BrainMachine,
@@ -1361,8 +1362,10 @@ export interface ApiClient {
     usageReport(orgId: string, since?: string): Promise<UsageReport>;
     /** Every plan account by computer and the API per agent, this month (ADR 0063). */
     planUsage(orgId: string): Promise<OrgPlanUsage>;
-    /** A conversation's use: a thread's (`threadId`) or a channel's top-level one. */
+    /** The current session's use: a thread's (`threadId`) or a channel's top-level one. */
     usageConversation?(orgId: string, channelId: string, threadId?: string): Promise<UsageSummary>;
+    /** Each bot in the conversation and what it used in the last seven days, all its conversations. */
+    usageBots?(orgId: string, channelId: string): Promise<{ from: string; bots: BotUsage[] }>;
     /** Each sidebar section's use today, by category (`null`: the channels with none). */
     usageSections?(orgId: string): Promise<{
       from: string;

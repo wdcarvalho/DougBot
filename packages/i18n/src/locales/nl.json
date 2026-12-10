@@ -21509,6 +21509,12 @@
     }
   },
   "usageSummary": {
+    "session": "Gebruik van de sessie",
+    "consumption": "Verbruik",
+    "rate": "Tarief",
+    "perMillion": "per miljoen tokens",
+    "estimate": "Schatting",
+    "last7Days": "in de afgelopen 7 dagen",
     "input": "Invoer",
     "output": "Uitvoer",
     "today": "Vandaag",

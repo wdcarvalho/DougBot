@@ -3,6 +3,7 @@ import {
   sessionOfRun,
   sessionTitle,
   useApi,
+  useBotsUsage,
   useCurrentSession,
   useMessages,
   usePhoneCallReadiness,
@@ -15,6 +16,7 @@ import {
 import { errorText } from "@dougbot/client/lib/errors";
 import { serverBody } from "@dougbot/client/lib/message-body";
 import { sessionFresh } from "@dougbot/client/lib/session-fresh";
+import { usageLine } from "@dougbot/client/lib/usage";
 import {
   Alert,
   Button,
@@ -169,6 +171,7 @@ export function SessionsDialog({
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const sessions = useSessions(org.id, channelId);
+  const bots = useBotsUsage(org.id, channelId);
   const earlier = (sessions.data ?? []).filter((s) => !s.current);
   const [chosen, setPicked] = useState<ConversationSession | null>(null);
   const home = open ? sessionOfRun(sessions.data ?? [], open.runId) : null;
@@ -192,6 +195,18 @@ export function SessionsDialog({
         />
       ) : (
         <DialogBody>
+          {bots.data && bots.data.bots.length > 0 && (
+            <div className="vd-bots">
+              {bots.data.bots.map((bot) => {
+                const amount = usageLine(t, i18n.language, bot.usage);
+                return amount ? (
+                  <p key={bot.agentId} className="vd-bots__line">
+                    <b>{bot.name}</b> · {amount} · {t("usageSummary.last7Days")}
+                  </p>
+                ) : null;
+              })}
+            </div>
+          )}
           {sessions.isLoading ? null : earlier.length === 0 ? (
             <p className="vd-muted">{t("places.session.none")}</p>
           ) : (

@@ -21333,6 +21333,12 @@
     }
   },
   "usageSummary": {
+    "session": "Oturum kullanımı",
+    "consumption": "Tüketim",
+    "rate": "Ücret",
+    "perMillion": "milyon token başına",
+    "estimate": "Tahmin",
+    "last7Days": "son 7 günde",
     "input": "Giriş",
     "output": "Çıkış",
     "today": "Bugün",

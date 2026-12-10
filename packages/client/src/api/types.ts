@@ -9499,6 +9499,13 @@ export interface UsageSummary {
   models: UsageModelShare[];
 }
 
+/** One bot in a conversation and what it used over the last seven days, all its conversations (`GET …/usage/bots`). */
+export interface BotUsage {
+  agentId: string;
+  name: string;
+  usage: UsageSummary;
+}
+
 export interface ManagedTask {
   runId: string;
   agentId: string;

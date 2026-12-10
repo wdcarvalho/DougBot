@@ -22635,6 +22635,12 @@
     }
   },
   "usageSummary": {
+    "session": "Использование сессии",
+    "consumption": "Расход",
+    "rate": "Ставка",
+    "perMillion": "за миллион токенов",
+    "estimate": "Оценка",
+    "last7Days": "за последние 7 дней",
     "input": "Ввод",
     "output": "Вывод",
     "today": "Сегодня",

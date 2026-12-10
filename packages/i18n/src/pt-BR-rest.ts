@@ -19532,6 +19532,13 @@ export const ptBRRest = {
   },
   /** What one conversation, task or sidebar section used (ADR 0063 addendum, 2026-12-10). */
   usageSummary: {
+    /** O cartão do composer: título, seções e rodapé (ADR 0063, adendo de 2026-12-10). */
+    session: "Uso da sessão",
+    consumption: "Consumo",
+    rate: "Tarifa",
+    perMillion: "por milhão de tokens",
+    estimate: "Estimativa",
+    last7Days: "nos últimos 7 dias",
     input: "Entrada",
     output: "Saída",
     today: "Hoje",

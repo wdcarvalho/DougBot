@@ -128,6 +128,7 @@ import type {
   BlockPipelineExecuteResult,
   BlockPipelinePlan,
   BlockState,
+  BotUsage,
   BrainMachine,
   BrandInput,
   BrandToneWord,
@@ -626,6 +627,8 @@ export function createFeatureApis({ request, files, base, nullOn, fetch: fetchIm
         request<UsageSummary>(`${org(orgId)}/usage/conversation`, {
           query: { channelId, threadId: threadId || undefined },
         }),
+      usageBots: (orgId, channelId) =>
+        request<{ from: string; bots: BotUsage[] }>(`${org(orgId)}/usage/bots`, { query: { channelId } }),
       usageSections: (orgId) =>
         request<{ from: string; sections: { categoryId: string | null; usage: UsageSummary }[] }>(
           `${org(orgId)}/usage/sections`,

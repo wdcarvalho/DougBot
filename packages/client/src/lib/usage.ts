@@ -18,6 +18,7 @@ export function formatUsageUsd(locale: string, value: number): string {
     maximumFractionDigits: digits,
   }).format(value);
 }
+
 export const usageHasData = (usage: UsageSummary | null | undefined): usage is UsageSummary =>
   Boolean(usage && usage.tokens > 0);
 

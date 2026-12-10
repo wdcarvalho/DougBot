@@ -6300,6 +6300,25 @@ export function useConversationUsage(
   });
 }
 
+/**
+ * Each bot in a conversation and what it used over the last seven days, all its conversations: the accumulated
+ * amount that belongs to the bot. One read when "Sessões anteriores" opens.
+ */
+export function useBotsUsage(orgId: string, channelId: string, options: { enabled?: boolean } = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.botsUsage(orgId, channelId),
+    queryFn: () => {
+      const usage = api.orgs.usageBots;
+      if (!usage) throw new Error("This server has no bot usage yet");
+      return usage(orgId, channelId);
+    },
+    enabled: (options.enabled ?? true) && Boolean(channelId) && Boolean(api.orgs.usageBots),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 /** Each sidebar section's use today (ADR 0063 addendum): one read for the whole sidebar, refreshed every minute. */
 export function useSectionUsage(orgId: string, options: { enabled?: boolean; pollMs?: number | false } = {}) {
   const api = useApi();

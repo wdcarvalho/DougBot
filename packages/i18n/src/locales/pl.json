@@ -22650,6 +22650,12 @@
     }
   },
   "usageSummary": {
+    "session": "Użycie sesji",
+    "consumption": "Zużycie",
+    "rate": "Stawka",
+    "perMillion": "za milion tokenów",
+    "estimate": "Szacunek",
+    "last7Days": "w ciągu ostatnich 7 dni",
     "input": "Wejście",
     "output": "Wyjście",
     "today": "Dziś",

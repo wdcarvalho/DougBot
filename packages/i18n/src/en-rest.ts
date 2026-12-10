@@ -19654,6 +19654,13 @@ export const enRest = {
   },
   /** What one conversation, task or sidebar section used (ADR 0063 addendum, 2026-12-10). */
   usageSummary: {
+    /** The composer's card: its title, sections and foot (ADR 0063 addendum, 2026-12-10). */
+    session: "Session usage",
+    consumption: "Consumption",
+    rate: "Rate",
+    perMillion: "per million tokens",
+    estimate: "Estimate",
+    last7Days: "in the last 7 days",
     input: "Input",
     output: "Output",
     today: "Today",

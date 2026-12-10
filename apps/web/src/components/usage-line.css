@@ -65,6 +65,137 @@
   }
 }
 
+/* The composer's popover: the card inside owns its edges and padding. */
+.composer-usage__pop.ac-menu {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  max-height: var(--radix-popover-content-available-height);
+  padding: 0;
+  gap: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/*
+ * The card behind the composer's line: a headline total, then consumption, model and rate as rows of
+ * icon + label + value. No plate per row, only hairlines; values right-aligned and tabular; three type sizes only
+ * (10 eyebrow and section, 12.5 rows, 20 total).
+ */
+.usage-card {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  color: var(--ink);
+}
+.usage-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 14px 11px;
+}
+.usage-card__eyebrow {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.usage-card__hero {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+.usage-card__hero b {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.usage-card__hero span {
+  color: var(--ink2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.usage-card__section {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.usage-card__title {
+  display: block;
+  padding: 8px 14px 2px;
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.usage-card__row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 9px;
+  min-height: 30px;
+  padding: 7px 14px;
+}
+.usage-card__row + .usage-card__row {
+  border-top: 1px solid var(--line);
+}
+.usage-card__icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--faint);
+}
+.usage-card__label {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.usage-card__value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usage-card__foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 1.35;
+}
+/* A phone: the hero a step smaller, and the one long value (the rate) below its label instead of cut. */
+@media (max-width: 340px) {
+  .usage-card__hero b {
+    font-size: 18px;
+  }
+  .usage-card__hero span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 300px) {
+  .usage-card__hero {
+    gap: 5px;
+  }
+  .usage-card__hero b {
+    font-size: 17px;
+  }
+}
+
 .usage-tip__body {
   display: flex;
   flex-direction: column;

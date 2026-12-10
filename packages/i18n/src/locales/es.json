@@ -21972,6 +21972,12 @@
     }
   },
   "usageSummary": {
+    "session": "Uso de la sesión",
+    "consumption": "Consumo",
+    "rate": "Tarifa",
+    "perMillion": "por millón de tokens",
+    "estimate": "Estimación",
+    "last7Days": "en los últimos 7 días",
     "input": "Entrada",
     "output": "Salida",
     "today": "Hoy",

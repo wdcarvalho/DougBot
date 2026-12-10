@@ -967,6 +967,23 @@ html[data-theme] .channel__acts > .dm-side-toggle {
   font-weight: 800;
   font-size: 13.5px;
 }
+/* What each bot in the conversation used over the last 7 days, above its earlier sessions: quiet, one line each. */
+.vd-bots {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 12px 10px;
+  color: var(--vd-ink-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.vd-bots__line {
+  margin: 0;
+}
+.vd-bots__line b {
+  color: var(--vd-ink);
+  font-weight: 600;
+}
 .vd-sessions__summary {
   margin-top: 4px;
   font-size: 13px;

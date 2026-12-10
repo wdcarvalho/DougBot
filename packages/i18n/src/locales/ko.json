@@ -20734,6 +20734,12 @@
     }
   },
   "usageSummary": {
+    "session": "세션 사용량",
+    "consumption": "사용량",
+    "rate": "요율",
+    "perMillion": "백만 토큰당",
+    "estimate": "추정",
+    "last7Days": "지난 7일간",
     "input": "입력",
     "output": "출력",
     "today": "오늘",

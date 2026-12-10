@@ -20842,6 +20842,12 @@
     }
   },
   "usageSummary": {
+    "session": "Penggunaan sesi",
+    "consumption": "Pemakaian",
+    "rate": "Tarif",
+    "perMillion": "per juta token",
+    "estimate": "Perkiraan",
+    "last7Days": "dalam 7 hari terakhir",
     "input": "Masukan",
     "output": "Keluaran",
     "today": "Hari ini",

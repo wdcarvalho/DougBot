@@ -6,9 +6,10 @@
  * goes back to the one before it (a reopen of the latest earlier one: nothing is deleted, the closed one stays listed
  * while it has anything; an empty one is left out of the list). A server without sessions shows none of it.
  */
-import { useMessages, useReopenSession, useSessions, useStartSession } from "@dougbot/client";
+import { useBotsUsage, useMessages, useReopenSession, useSessions, useStartSession } from "@dougbot/client";
 import { formatShortDate } from "@dougbot/client/lib/format";
 import { sessionFresh } from "@dougbot/client/lib/session-fresh";
+import { usageLine } from "@dougbot/client/lib/usage";
 import { Icon, Menu, MenuItem } from "@dougbot/ui";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
@@ -19,6 +20,7 @@ export function SessionTabs({ channelId, name }: { channelId: string; name: stri
   const { org } = useOrg();
   const api = useApi();
   const sessions = useSessions(org.id, channelId);
+  const bots = useBotsUsage(org.id, channelId);
   const loaded = useMessages(org.id, channelId, true).data;
   const start = useStartSession(org.id, channelId);
   const reopen = useReopenSession(org.id, channelId);
@@ -76,6 +78,14 @@ export function SessionTabs({ channelId, name }: { channelId: string; name: stri
             </button>
           }
         >
+          {bots.data?.bots.map((bot) => {
+            const amount = usageLine(t, i18n.language, bot.usage);
+            return amount ? (
+              <div key={bot.agentId} className="lab-sessions__bot">
+                <b>{bot.name}</b> · {amount} · {t("usageSummary.last7Days")}
+              </div>
+            ) : null;
+          })}
           {others.map((s) => (
             <MenuItem
               key={s.id ?? "first"}

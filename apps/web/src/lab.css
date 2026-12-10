@@ -2162,6 +2162,21 @@ html:not([data-pointer]) .lab-sessions__close:focus-visible {
   opacity: 0.45;
   cursor: default;
 }
+/* Above the earlier sessions in its menu: what the bot used over the last 7 days, one quiet line. */
+.lab-sessions__bot {
+  padding: 6px 10px 7px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: normal;
+}
+.lab-sessions__bot b {
+  color: var(--ink);
+  font-weight: 600;
+}
 .lab-head__end {
   min-width: 0;
   margin-left: auto;
