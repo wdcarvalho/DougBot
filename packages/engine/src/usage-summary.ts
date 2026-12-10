@@ -1,13 +1,13 @@
 import { and, type Database, eq, gte, inArray, ne, schema, sql } from "@dougbot/db";
-import { catalogModelOf, MODEL_CATALOG, nanoUsdToUsd, planModelPricesOf } from "@dougbot/providers";
+import { nanoUsdToUsd } from "@dougbot/providers";
 import { listChannels, requireChannelAccess } from "./channels";
 import { sessionWindowAt } from "./conversation-sessions";
-import { apiNano } from "./plan-usage";
+import { requirePermission } from "./organizations";
 import { getThread } from "./threads";
 import { canViewCost } from "./usage";
 import { WEB_USAGE_PROVIDER } from "./web-tools";
 
-const { usageRecords, agentRuns, organizationSettings, agents, channelMembers } = schema;
+const { usageRecords, agentRuns, organizationSettings, agents, channelMembers, modelPrices } = schema;
 
 /**
  * What one conversation, one task or one sidebar section spent: the tokens every model call of its agent runs read and
@@ -35,15 +35,20 @@ export interface UsageModelView {
   price: { input: number; output: number } | null;
 }
 
+/** Where a summary's money came from: a provider's recorded cost, the workspace's prices, no price, or hidden by permission. */
+export type UsageCostSource = "recorded" | "user" | "none" | "hidden";
+
 export interface UsageSummary {
   tokens: number;
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
-  /** Null: no money for this viewer, no model had a price, or some model had none (the apps show tokens only). */
+  /** Null: the viewer may not see money, no price is known, or one model had none (the apps show a dash or tokens only). */
   costUsd: number | null;
-  /** The amount is list price, not a charge (a plan paid for the tokens). */
+  /** `recorded`: the provider's cost; `user`: the workspace's prices; `none`: no price (the apps show "—"); `hidden`: no money for this viewer. */
+  costSource: UsageCostSource;
+  /** The amount is the workspace's price, not a provider charge. */
   estimated: boolean;
   calls: number;
   models: UsageModelView[];
@@ -57,6 +62,7 @@ export const EMPTY_USAGE: UsageSummary = {
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
   costUsd: null,
+  costSource: "none",
   estimated: false,
   calls: 0,
   models: [],
@@ -77,40 +83,55 @@ interface UsageRow {
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 
-/** The list price of a model, US$ per million tokens, from the API catalog else the plan's table. */
-function priceOf(model: string, plan: boolean): { input: number; output: number } | null {
-  const id = catalogModelOf(model);
-  const listed = id ? MODEL_CATALOG[id]?.prices : undefined;
-  if (listed) return { input: listed.input / 1000, output: listed.output / 1000 };
-  if (!plan) return null;
-  const planPrices = planModelPricesOf(model);
-  return planPrices ? { input: planPrices.input / 1000, output: planPrices.output / 1000 } : null;
+/** A workspace price: US$ per million tokens for input and output. Cache tokens are priced as input. */
+export interface UsagePrice {
+  input: number;
+  output: number;
+}
+
+const priceKey = (provider: string, model: string) => `${provider}\u0000${model}`;
+
+/** The workspace's model prices, by provider and model. */
+export async function modelPricesOf(db: Database, orgId: string): Promise<Map<string, UsagePrice>> {
+  const rows = await db
+    .select({
+      provider: modelPrices.provider,
+      model: modelPrices.model,
+      input: modelPrices.inputPerMillion,
+      output: modelPrices.outputPerMillion,
+    })
+    .from(modelPrices)
+    .where(eq(modelPrices.orgId, orgId));
+  return new Map(rows.map((row) => [priceKey(row.provider, row.model), { input: row.input, output: row.output }]));
+}
+
+/** What the workspace's prices make of a row, in nano-USD; cache tokens use the input price. */
+function userCostNano(row: UsageRow, price: UsagePrice): number {
+  return Math.round((row.input + row.cacheRead + row.cacheWrite) * price.input * 1000 + row.output * price.output * 1000);
 }
 
 /** Adds one model's rows into a summary; `money` false leaves every amount out. */
-function addRows(summary: UsageSummary, rows: UsageRow[], money: boolean): UsageSummary {
+function addRows(summary: UsageSummary, rows: UsageRow[], money: boolean, prices: Map<string, UsagePrice>): UsageSummary {
   let unpriced = 0;
   let priced = 0;
   let costNano = 0;
+  let usedUser = false;
   for (const row of rows) {
     const input = num(row.input);
     const output = num(row.output);
     const cacheRead = num(row.cacheRead);
     const cacheWrite = num(row.cacheWrite);
     const tokens = input + output + cacheRead + cacheWrite;
-    const cost = row.plan
-      ? apiNano(row.model, {
-          input,
-          output,
-          cacheRead,
-          cacheWrite,
-        })
-      : num(row.costNano);
+    const price = prices.get(priceKey(row.provider, row.model));
+    // A plan row's recorded 0 means "not charged"; any other row, or a plan that recorded a cost, is the provider's.
+    const recorded = !row.plan || num(row.costNano) > 0;
+    const cost = recorded ? num(row.costNano) : price ? userCostNano(row, price) : null;
     if (tokens > 0) {
       if (cost === null) unpriced += tokens;
       else {
         priced += tokens;
         costNano += cost;
+        if (!recorded) usedUser = true;
       }
     }
     summary.tokens += tokens;
@@ -119,7 +140,6 @@ function addRows(summary: UsageSummary, rows: UsageRow[], money: boolean): Usage
     summary.cacheReadTokens += cacheRead;
     summary.cacheWriteTokens += cacheWrite;
     summary.calls += num(row.calls);
-    if (row.plan && cost !== null && tokens > 0) summary.estimated = true;
     summary.models.push({
       model: row.model,
       provider: row.provider,
@@ -130,10 +150,26 @@ function addRows(summary: UsageSummary, rows: UsageRow[], money: boolean): Usage
       cacheReadTokens: cacheRead,
       cacheWriteTokens: cacheWrite,
       costUsd: money && cost !== null && tokens > 0 ? nanoUsdToUsd(cost) : null,
-      price: money ? priceOf(row.model, row.plan) : null,
+      price: money && price ? { input: price.input, output: price.output } : null,
     });
   }
-  if (money && unpriced === 0 && priced > 0) summary.costUsd = nanoUsdToUsd(costNano);
+  if (money) {
+    if (unpriced > 0) {
+      summary.costUsd = null;
+      summary.costSource = "none";
+    } else if (priced > 0) {
+      summary.costUsd = nanoUsdToUsd(costNano);
+      summary.costSource = usedUser ? "user" : "recorded";
+    } else {
+      summary.costUsd = null;
+      summary.costSource = "none";
+    }
+    summary.estimated = usedUser;
+  } else {
+    summary.costUsd = null;
+    summary.costSource = "hidden";
+    summary.estimated = false;
+  }
   return summary;
 }
 
@@ -151,6 +187,7 @@ export async function usageForRuns(
 ): Promise<Map<string, UsageSummary>> {
   const out = new Map<string, UsageSummary>();
   if (runIds.length === 0) return out;
+  const prices = money ? await modelPricesOf(db, orgId) : new Map<string, UsagePrice>();
   const rows = await db
     .select({
       runId: usageRecords.runId,
@@ -194,7 +231,7 @@ export async function usageForRuns(
     byRun.set(row.runId, list);
   }
   for (const [runId, list] of byRun) {
-    const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money);
+    const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money, prices);
     out.set(runId, finishModels(summary));
   }
   return out;
@@ -222,6 +259,7 @@ export async function conversationUsage(
     await requireChannelAccess(db, actorId, orgId, channelId);
   }
   const money = await canViewCost(db, actorId, orgId);
+  const prices = money ? await modelPricesOf(db, orgId) : new Map<string, UsagePrice>();
   // The session open now: its runs are the ones created at or after its boundary (none before the first boundary).
   const window = await sessionWindowAt(db, orgId, channelId, new Date()).catch(() => null);
   const rows = await db
@@ -264,6 +302,7 @@ export async function conversationUsage(
       costNano: num(row.cost),
     })),
     money,
+    prices,
   );
   return summary.tokens === 0 ? EMPTY_USAGE : finishModels(summary);
 }
@@ -311,6 +350,7 @@ export async function sectionsUsage(
   const byId = new Map(channels.map((c) => [c.id, c.categoryId ?? null]));
   if (byId.size === 0) return { from: from.toISOString(), sections: [] };
   const money = await canViewCost(db, actorId, orgId);
+  const prices = money ? await modelPricesOf(db, orgId) : new Map<string, UsagePrice>();
   const rows = await db
     .select({
       channelId: agentRuns.channelId,
@@ -356,7 +396,7 @@ export async function sectionsUsage(
     grouped.set(categoryId, list);
   }
   const sections = [...grouped].map(([categoryId, list]) => {
-    const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money);
+    const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money, prices);
     return { categoryId, usage: summary.tokens === 0 ? EMPTY_USAGE : finishModels(summary) };
   });
   return { from: from.toISOString(), sections };
@@ -390,6 +430,7 @@ export async function sidebarUsage(
     };
   }
   const money = await canViewCost(db, actorId, orgId);
+  const prices = money ? await modelPricesOf(db, orgId) : new Map<string, UsagePrice>();
   const rows = await db
     .select({
       channelId: agentRuns.channelId,
@@ -436,7 +477,7 @@ export async function sidebarUsage(
     from: from.toISOString(),
     sections: [...requested].map(([key, ids]) => {
       const list = ids.flatMap((id) => byChannel.get(id) ?? []);
-      const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money);
+      const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money, prices);
       return { key, usage: summary.tokens === 0 ? EMPTY_USAGE : finishModels(summary) };
     }),
   };
@@ -464,6 +505,7 @@ export async function botsUsage(
   await requireChannelAccess(db, actorId, orgId, channelId);
   const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const money = await canViewCost(db, actorId, orgId);
+  const prices = money ? await modelPricesOf(db, orgId) : new Map<string, UsagePrice>();
   const members = await db
     .select({ id: agents.id, name: agents.name })
     .from(channelMembers)
@@ -514,7 +556,7 @@ export async function botsUsage(
     grouped.set(row.agentId, list);
   }
   const bots = [...grouped].map(([agentId, list]) => {
-    const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money);
+    const summary = addRows({ ...EMPTY_USAGE, models: [] }, list, money, prices);
     return {
       agentId,
       name: names.get(agentId) ?? "",
@@ -523,4 +565,103 @@ export async function botsUsage(
   });
   bots.sort((a, b) => b.usage.tokens - a.usage.tokens || a.name.localeCompare(b.name));
   return { from: from.toISOString(), bots };
+}
+
+/** One model the workspace's agents used, with the workspace's price when it has one. */
+export interface UsageModelPrice {
+  provider: string;
+  model: string;
+  tokens: number;
+  /** US$ per million tokens; null: the workspace has no price for it (the apps show "—"). */
+  inputPerMillion: number | null;
+  outputPerMillion: number | null;
+}
+
+/** The models the workspace's agent calls used, for the price editor; a configured price with no use is kept too. */
+export async function usageModels(db: Database, actorId: string, orgId: string): Promise<UsageModelPrice[]> {
+  await requirePermission(db, actorId, orgId, "view_usage");
+  const rows = await db
+    .select({
+      provider: usageRecords.provider,
+      model: usageRecords.model,
+      tokens: sql<string>`coalesce(sum(${usageRecords.inputTokens} + ${usageRecords.outputTokens} + ${usageRecords.cacheReadTokens} + ${usageRecords.cacheWriteTokens}), 0)`,
+    })
+    .from(usageRecords)
+    .where(
+      and(
+        eq(usageRecords.orgId, orgId),
+        eq(usageRecords.kind, "agent"),
+        ne(usageRecords.provider, WEB_USAGE_PROVIDER),
+      ),
+    )
+    .groupBy(usageRecords.provider, usageRecords.model);
+  const prices = await modelPricesOf(db, orgId);
+  const by = new Map<string, UsageModelPrice>();
+  for (const row of rows) {
+    const price = prices.get(priceKey(row.provider, row.model));
+    by.set(priceKey(row.provider, row.model), {
+      provider: row.provider,
+      model: row.model,
+      tokens: num(row.tokens),
+      inputPerMillion: price?.input ?? null,
+      outputPerMillion: price?.output ?? null,
+    });
+  }
+  // A price kept for a model nobody calls any more: still editable, and removable.
+  for (const [key, price] of prices) {
+    if (by.has(key)) continue;
+    const [provider, model] = key.split("\u0000");
+    by.set(key, {
+      provider: provider ?? "",
+      model: model ?? "",
+      tokens: 0,
+      inputPerMillion: price.input,
+      outputPerMillion: price.output,
+    });
+  }
+  return [...by.values()].sort((a, b) => b.tokens - a.tokens || a.model.localeCompare(b.model));
+}
+
+/** Sets or replaces the workspace's price for one model, US$ per million tokens. */
+export async function setModelPrice(
+  db: Database,
+  actorId: string,
+  orgId: string,
+  input: { provider: string; model: string; inputPerMillion: number; outputPerMillion: number },
+): Promise<void> {
+  await requirePermission(db, actorId, orgId, "configure");
+  await db
+    .insert(modelPrices)
+    .values({
+      id: crypto.randomUUID(),
+      orgId,
+      provider: input.provider,
+      model: input.model,
+      inputPerMillion: input.inputPerMillion,
+      outputPerMillion: input.outputPerMillion,
+      updatedBy: actorId,
+    })
+    .onConflictDoUpdate({
+      target: [modelPrices.orgId, modelPrices.provider, modelPrices.model],
+      set: {
+        inputPerMillion: input.inputPerMillion,
+        outputPerMillion: input.outputPerMillion,
+        updatedBy: actorId,
+        updatedAt: new Date(),
+      },
+    });
+}
+
+/** Removes the workspace's price for one model: its calls show tokens and "—" again. */
+export async function deleteModelPrice(
+  db: Database,
+  actorId: string,
+  orgId: string,
+  provider: string,
+  model: string,
+): Promise<void> {
+  await requirePermission(db, actorId, orgId, "configure");
+  await db
+    .delete(modelPrices)
+    .where(and(eq(modelPrices.orgId, orgId), eq(modelPrices.provider, provider), eq(modelPrices.model, model)));
 }

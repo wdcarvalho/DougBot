@@ -1,7 +1,7 @@
 import type { UsageSummary } from "@dougbot/client";
 import { useConversationUsage } from "@dougbot/client";
 import { formatInt, formatTokensShort } from "@dougbot/client/lib/format";
-import { formatUsageUsd, usageDetail, usageHasData, usageLine } from "@dougbot/client/lib/usage";
+import { formatUsageUsd, usageDetail, usageHasData, usageLine, usageMoney } from "@dougbot/client/lib/usage";
 import { cx, Icon, type IconName, Popover, Tip } from "@dougbot/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,22 +45,17 @@ function UsageRow({ icon, label, value, title }: { icon: IconName; label: string
 /**
  * The composer's card: the session's total as the headline, then consumption, model and rate in rows, each with its
  * icon and its value at the right. The headline is the sum of the rows; every token row carries its unit. The cost is
- * the exact one when the API recorded it, the list price marked "≈" on a plan, and no amount at all when the model has
- * no price. Nothing to show: the caller draws nothing (no line, no card).
+ * the provider's recorded one, the workspace price marked "≈", or "—" when no price is known. Nothing to show: the
+ * caller draws nothing (no line, no card).
  */
 function UsageCard({ usage }: { usage: UsageSummary }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const tokens = (value: number) => t("usageViews.tokens", { tokens: formatInt(locale, value) });
   const total = t("usageViews.tokens", { tokens: formatTokensShort(t, locale, usage.tokens) });
-  const money =
-    usage.costUsd === null
-      ? null
-      : usage.estimated
-        ? t("peopleUsage.meter.approx", { amount: formatUsageUsd(locale, usage.costUsd) })
-        : formatUsageUsd(locale, usage.costUsd);
+  const money = usageMoney(t, locale, usage);
   const cache = usage.cacheReadTokens + usage.cacheWriteTokens;
-  const price = usage.models.length === 1 ? usage.models[0]?.price : null;
+  const price = usage.models.length === 1 && usage.estimated ? usage.models[0]?.price : null;
   const cacheTitle = t("usageViews.cache.counts", {
     read: formatTokensShort(t, locale, usage.cacheReadTokens),
     written: formatTokensShort(t, locale, usage.cacheWriteTokens),
@@ -111,9 +106,7 @@ function UsageCard({ usage }: { usage: UsageSummary }) {
       )}
       {price && (
         <div className="usage-card__foot">
-          {usage.estimated
-            ? [t("usageSummary.estimate"), t("usageSummary.perMillion")].join(" · ")
-            : t("usageSummary.perMillion")}
+          {[t("usageSummary.yourPrices"), t("usageSummary.perMillion")].join(" · ")}
         </div>
       )}
     </div>

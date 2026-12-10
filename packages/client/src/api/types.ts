@@ -9485,18 +9485,32 @@ export interface UsageModelShare {
  * What model calls used: tokens always, and money only for who may see it (`view_usage`). No usage: `tokens` 0, and
  * the apps draw nothing.
  */
+export type UsageCostSource = "recorded" | "user" | "none" | "hidden";
+
 export interface UsageSummary {
   tokens: number;
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
-  /** Null: no money for this viewer, no model had a price, or one model had none (show tokens only). */
+  /** Null: the viewer may not see money, no price is known, or one model had none (show a dash or tokens only). */
   costUsd: number | null;
-  /** The amount is list price, not a charge (a plan paid for the tokens). */
+  /** `recorded`: the provider's cost; `user`: the workspace's prices; `none`: no price (show "—"); `hidden`: no money for this viewer. */
+  costSource: UsageCostSource;
+  /** The amount is the workspace's price, not a provider charge. */
   estimated: boolean;
   calls: number;
   models: UsageModelShare[];
+}
+
+/** One model the workspace used, with its own price when set (`GET …/usage/models`). */
+export interface UsageModelPrice {
+  provider: string;
+  model: string;
+  tokens: number;
+  /** US$ per million input tokens; null: no price (the apps show "—"). */
+  inputPerMillion: number | null;
+  outputPerMillion: number | null;
 }
 
 /** One bot in a conversation and what it used over the last seven days, all its conversations (`GET …/usage/bots`). */

@@ -544,6 +544,7 @@ import type {
   UnreadTask,
   UsageCapLimits,
   UsageCapsView,
+  UsageModelPrice,
   UsageQueue,
   UsageReport,
   UsageSummary,
@@ -1366,6 +1367,15 @@ export interface ApiClient {
     usageConversation?(orgId: string, channelId: string, threadId?: string): Promise<UsageSummary>;
     /** Each bot in the conversation and what it used in the last seven days, all its conversations. */
     usageBots?(orgId: string, channelId: string): Promise<{ from: string; bots: BotUsage[] }>;
+    /** The models the workspace used, with its own prices (`view_usage`). */
+    usageModels?(orgId: string): Promise<{ models: UsageModelPrice[] }>;
+    /** Set the workspace's price for a model, US$ per million tokens (`configure`). */
+    setUsageModelPrice?(
+      orgId: string,
+      input: { provider: string; model: string; inputPerMillion: number; outputPerMillion: number },
+    ): Promise<void>;
+    /** Remove the workspace's price for a model (`configure`). */
+    deleteUsageModelPrice?(orgId: string, provider: string, model: string): Promise<void>;
     /** Each sidebar section's use today, by category (`null`: the channels with none). */
     usageSections?(orgId: string): Promise<{
       from: string;

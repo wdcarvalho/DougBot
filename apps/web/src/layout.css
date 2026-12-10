@@ -1614,6 +1614,58 @@ html:not([data-pointer]) .member-row--add:focus-visible {
   color: var(--faint);
 }
 
+/* Settings › AI and usage: the workspace's own price per model (no price: "—"). */
+.modelprices {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+.modelprices__head,
+.modelprices__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px 132px auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.modelprices__head {
+  padding: 2px 0 4px;
+  border-top: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.modelprices__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modelprices__name small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.modelprices__add {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .modelprices__head {
+    display: none;
+  }
+  .modelprices__row {
+    grid-template-columns: minmax(0, 1fr) 1fr;
+  }
+  .modelprices__name {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Agent profile and lists */
 .connector-row {
   display: flex;

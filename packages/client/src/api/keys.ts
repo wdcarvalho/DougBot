@@ -307,6 +307,8 @@ export const keys = {
     ["org", orgId, "usage-conversation", channelId, threadId ?? "main"] as const,
   /** Each bot in a conversation and its use over the last seven days. */
   botsUsage: (orgId: string, channelId: string) => ["org", orgId, "usage-bots", channelId] as const,
+  /** The models the workspace used, with its own prices. */
+  usageModels: (orgId: string) => ["org", orgId, "usage-models"] as const,
   /** Each sidebar section's use today. */
   sectionUsage: (orgId: string) => ["org", orgId, "usage-sections"] as const,
   /** The lab sidebar's sections, by the signature of their keys and channels. */

@@ -1,4 +1,12 @@
-import { botsUsage, conversationUsage, sectionsUsage, sidebarUsage } from "@dougbot/engine";
+import {
+  botsUsage,
+  conversationUsage,
+  deleteModelPrice,
+  sectionsUsage,
+  setModelPrice,
+  sidebarUsage,
+  usageModels,
+} from "@dougbot/engine";
 import { createRoute, z } from "@hono/zod-openapi";
 import { type AppDeps, body, createAppRouter, errors, json, OrgParams, security } from "./context";
 
@@ -34,9 +42,15 @@ export const UsageSummary = z
     cacheWriteTokens: z.number().int(),
     costUsd: z.number().nullable().openapi({
       description:
-        "Null: no money for this viewer, no model had a price, or one model had none (the apps show tokens only).",
+        "Null: no money for this viewer, no price is known, or one model had none (the apps show a dash or tokens only).",
     }),
-    estimated: z.boolean().openapi({ description: "The amount is list price, not a charge: a plan paid the tokens." }),
+    costSource: z
+      .enum(["recorded", "user", "none", "hidden"])
+      .openapi({
+        description:
+          "recorded: the provider's cost; user: the workspace's prices; none: no price (the apps show \"—\"); hidden: no money for this viewer.",
+      }),
+    estimated: z.boolean().openapi({ description: "The amount is the workspace's price, not a provider charge." }),
     calls: z.number().int(),
     models: z.array(UsageModel),
   })
@@ -110,6 +124,86 @@ export function usageSummaryRoutes(deps: AppDeps) {
     async (c) => {
       const { orgId } = c.req.valid("param");
       return c.json(await botsUsage(deps.db, c.get("user").id, orgId, c.req.valid("query").channelId), 200);
+    },
+  );
+
+  const ModelPriceView = z.object({
+    provider: z.string(),
+    model: z.string(),
+    tokens: z.number().int(),
+    inputPerMillion: z
+      .number()
+      .nullable()
+      .openapi({ description: "US$ per million input tokens; null: no price (the apps show \"—\")." }),
+    outputPerMillion: z.number().nullable().openapi({ description: "US$ per million output tokens; null: no price." }),
+  });
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/organizations/{orgId}/usage/models",
+      tags,
+      security,
+      summary: "The models the workspace's agents used, with the workspace's own prices",
+      description:
+        "One row per provider/model the agent calls used, with its tokens and the workspace's price when one is set. A price kept for a model with no use is listed too. No price: null, and the apps show \"—\".",
+      request: { params: OrgParams },
+      responses: { 200: json(z.object({ models: z.array(ModelPriceView) })), ...errors },
+    }),
+    async (c) => {
+      const { orgId } = c.req.valid("param");
+      return c.json({ models: await usageModels(deps.db, c.get("user").id, orgId) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/organizations/{orgId}/usage/models",
+      tags,
+      security,
+      summary: "Set the workspace's price for a model, US$ per million tokens",
+      description:
+        "The workspace's own price (provider + model): input and output per million tokens. It fills the amount only where the provider recorded no cost; a provider's recorded cost still wins.",
+      request: {
+        params: OrgParams,
+        body: body(
+          z.object({
+            provider: z.string().min(1).max(120),
+            model: z.string().min(1).max(200),
+            inputPerMillion: z.number().min(0).max(1_000_000),
+            outputPerMillion: z.number().min(0).max(1_000_000),
+          }),
+        ),
+      },
+      responses: { 204: { description: "Saved" }, ...errors },
+    }),
+    async (c) => {
+      const { orgId } = c.req.valid("param");
+      await setModelPrice(deps.db, c.get("user").id, orgId, c.req.valid("json"));
+      return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/organizations/{orgId}/usage/models",
+      tags,
+      security,
+      summary: "Remove the workspace's price for a model",
+      description: "Its calls show tokens and \"—\" again.",
+      request: {
+        params: OrgParams,
+        query: z.object({ provider: z.string().min(1).max(120), model: z.string().min(1).max(200) }),
+      },
+      responses: { 204: { description: "Removed" }, ...errors },
+    }),
+    async (c) => {
+      const { orgId } = c.req.valid("param");
+      const { provider, model } = c.req.valid("query");
+      await deleteModelPrice(deps.db, c.get("user").id, orgId, provider, model);
+      return c.body(null, 204);
     },
   );
 

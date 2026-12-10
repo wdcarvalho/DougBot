@@ -1019,6 +1019,19 @@ export const EXTRA_COLUMNS = [
     "held_run_ids" jsonb NOT NULL DEFAULT '[]'::jsonb
   )`,
   `CREATE INDEX IF NOT EXISTS "conversation_sessions_org_id_channel_id_started_at_index" ON "conversation_sessions" ("org_id", "channel_id", "started_at")`,
+  // The workspace's own model prices (T3 Code's rule): no row, no price; the apps show "—" instead of a made-up value.
+  `CREATE TABLE IF NOT EXISTS "model_prices" (
+    "id" uuid PRIMARY KEY NOT NULL,
+    "org_id" uuid NOT NULL REFERENCES "organizations"("id") ON DELETE cascade,
+    "provider" text NOT NULL,
+    "model" text NOT NULL,
+    "input_per_million" double precision NOT NULL,
+    "output_per_million" double precision NOT NULL,
+    "updated_by" text REFERENCES "users"("id") ON DELETE set null,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "model_prices_org_provider_model_index" ON "model_prices" ("org_id", "provider", "model")`,
   // A closed session compacted into knowledge (docs/adr/doug-0056-conversation-sessions.md, addendum 2026-11-21).
   `CREATE TABLE IF NOT EXISTS "session_summaries" (
     "id" uuid PRIMARY KEY NOT NULL,

@@ -6319,6 +6319,57 @@ export function useBotsUsage(orgId: string, channelId: string, options: { enable
   });
 }
 
+/** The models the workspace used, with its own prices: the editor on Settings › AI and usage. */
+export function useUsageModels(orgId: string, options: { enabled?: boolean } = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.usageModels(orgId),
+    queryFn: () => {
+      const usage = api.orgs.usageModels;
+      if (!usage) throw new Error("This server has no model prices yet");
+      return usage(orgId);
+    },
+    enabled: (options.enabled ?? true) && Boolean(api.orgs.usageModels),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** A price change refreshes every usage view: the card, the strip, the task manager, the sections and the bot line. */
+function invalidateUsage(qc: QueryClient, orgId: string) {
+  for (const key of ["usage-conversation", "usage-sections", "usage-sidebar", "usage-bots", "usage-models"])
+    void qc.invalidateQueries({ queryKey: ["org", orgId, key] });
+  void qc.invalidateQueries({ queryKey: keys.taskManager(orgId) });
+}
+
+/** Save the workspace's price for a model, US$ per million tokens. */
+export function useSetUsageModelPrice(orgId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { provider: string; model: string; inputPerMillion: number; outputPerMillion: number }) => {
+      const set = api.orgs.setUsageModelPrice;
+      if (!set) throw new Error("This server has no model prices yet");
+      return set(orgId, input);
+    },
+    onSuccess: () => invalidateUsage(qc, orgId),
+  });
+}
+
+/** Remove the workspace's price for a model: its calls show tokens and "—" again. */
+export function useDeleteUsageModelPrice(orgId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { provider: string; model: string }) => {
+      const remove = api.orgs.deleteUsageModelPrice;
+      if (!remove) throw new Error("This server has no model prices yet");
+      return remove(orgId, input.provider, input.model);
+    },
+    onSuccess: () => invalidateUsage(qc, orgId),
+  });
+}
+
 /** Each sidebar section's use today (ADR 0063 addendum): one read for the whole sidebar, refreshed every minute. */
 export function useSectionUsage(orgId: string, options: { enabled?: boolean; pollMs?: number | false } = {}) {
   const api = useApi();

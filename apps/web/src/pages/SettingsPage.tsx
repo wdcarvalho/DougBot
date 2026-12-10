@@ -90,6 +90,7 @@ import { AutoModelsRow } from "@/components/AutoModels";
 import { EndpointForm } from "@/components/ai/EndpointForm";
 import { FixedIpCard } from "@/components/ai/FixedIpCard";
 import { HouseAiCard } from "@/components/ai/HouseAiCard";
+import { ModelPricesCard } from "@/components/ai/ModelPricesCard";
 import { WhoPicksSection } from "@/components/ai/Jev";
 import { usePlanHold } from "@/components/ai/plan-hold";
 import { StandInOrderCard } from "@/components/ai/StandInOrder";
@@ -1334,6 +1335,7 @@ function UsageSection() {
     <>
       <WalletEntryCard />
       <PlanUsageCards />
+      {can(org, "view_usage") && <ModelPricesCard />}
       <StandInOrderCard />
       <WorkspaceUsageCapsCard />
       {composio.data && showsComposioUsage(composio.data) && (

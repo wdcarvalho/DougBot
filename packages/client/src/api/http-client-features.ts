@@ -362,6 +362,7 @@ import type {
   UnreadFile,
   UnreadTask,
   UsageCapsView,
+  UsageModelPrice,
   UsageQueue,
   UsageReport,
   UsageSummary,
@@ -629,6 +630,13 @@ export function createFeatureApis({ request, files, base, nullOn, fetch: fetchIm
         }),
       usageBots: (orgId, channelId) =>
         request<{ from: string; bots: BotUsage[] }>(`${org(orgId)}/usage/bots`, { query: { channelId } }),
+      usageModels: (orgId) => request<{ models: UsageModelPrice[] }>(`${org(orgId)}/usage/models`),
+      setUsageModelPrice: (
+        orgId,
+        input: { provider: string; model: string; inputPerMillion: number; outputPerMillion: number },
+      ) => request<void>(`${org(orgId)}/usage/models`, { method: "PUT", json: input }),
+      deleteUsageModelPrice: (orgId, provider, model) =>
+        request<void>(`${org(orgId)}/usage/models`, { method: "DELETE", query: { provider, model } }),
       usageSections: (orgId) =>
         request<{ from: string; sections: { categoryId: string | null; usage: UsageSummary }[] }>(
           `${org(orgId)}/usage/sections`,
