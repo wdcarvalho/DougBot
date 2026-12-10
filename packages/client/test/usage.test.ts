@@ -58,6 +58,11 @@ test("an API cost is exact, a plan amount is marked as an estimate", () => {
   expect(clean(formatUsageUsd("pt-BR", 0.002599522))).toBe("US$ 0,0026");
 });
 
+test("a cost under the smallest shown unit is never a zero", () => {
+  expect(clean(formatUsageUsd("pt-BR", 0.00001))).toBe("US$ 0,0001");
+  expect(clean(usageLine(t, "pt-BR", { ...usage, costUsd: 0.00001 }) ?? "")).toBe("7.619 tokens · ≈ US$ 0,0001");
+});
+
 test("no price means tokens only, and no token means no line", () => {
   expect(clean(usageLine(t, "pt-BR", { ...usage, costUsd: null, models: [] }) ?? "")).toBe("7.619 tokens");
   expect(usageLine(t, "pt-BR", { ...usage, tokens: 0 })).toBeNull();
