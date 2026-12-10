@@ -21511,7 +21511,8 @@
   "usageSummary": {
     "input": "Invoer",
     "output": "Uitvoer",
-    "today": "Vandaag"
+    "today": "Vandaag",
+    "price": "Invoer {{input}} · Uitvoer {{output}} per miljoen tokens"
   },
   "usageViews": {
     "signedOut": "Uitgelogd",

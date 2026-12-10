@@ -22637,7 +22637,8 @@
   "usageSummary": {
     "input": "Ввод",
     "output": "Вывод",
-    "today": "Сегодня"
+    "today": "Сегодня",
+    "price": "Ввод {{input}} · Вывод {{output}} за миллион токенов"
   },
   "usageViews": {
     "signedOut": "Выполнен выход",

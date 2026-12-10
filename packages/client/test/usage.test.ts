@@ -13,7 +13,7 @@ const words: Record<string, string> = {
   "usageSummary.output": "Output",
   "usageViews.cache.title": "Prompt cache",
   "usageViews.cache.counts": "{{read}} read from cache · {{written}} written · {{fresh}} new",
-  "newAgent.price": "US$ {{input}} / {{output}} per million tokens",
+  "usageSummary.price": "Entrada {{input}} · Saída {{output}} por milhão de tokens",
   "usageViews.agent.estimateShort": "An estimate.",
 };
 const clean = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
@@ -70,5 +70,5 @@ test("the detail shows input, output, the cache when used, and each model with i
   expect(parts[0]?.value).toBe("7.605");
   expect(parts[1]?.value).toBe("14");
   expect(clean(parts[2]?.value ?? "")).toContain("7.619 tokens · ≈ US$ 0,0005");
-  expect(clean(parts[2]?.value ?? "")).toContain("US$ 0,07 / 0,281 per million tokens");
+  expect(clean(parts[2]?.value ?? "")).toContain("Entrada US$ 0,07 · Saída US$ 0,28 por milhão de tokens");
 });

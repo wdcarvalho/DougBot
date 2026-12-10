@@ -22652,7 +22652,8 @@
   "usageSummary": {
     "input": "Wejście",
     "output": "Wyjście",
-    "today": "Dziś"
+    "today": "Dziś",
+    "price": "Wejście {{input}} · Wyjście {{output}} za milion tokenów"
   },
   "usageViews": {
     "signedOut": "Wylogowane",

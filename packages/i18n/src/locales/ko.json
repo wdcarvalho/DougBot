@@ -20736,7 +20736,8 @@
   "usageSummary": {
     "input": "입력",
     "output": "출력",
-    "today": "오늘"
+    "today": "오늘",
+    "price": "입력 {{input}} · 출력 {{output}} / 백만 토큰"
   },
   "usageViews": {
     "signedOut": "로그아웃됨",

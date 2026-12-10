@@ -20844,7 +20844,8 @@
   "usageSummary": {
     "input": "Masukan",
     "output": "Keluaran",
-    "today": "Hari ini"
+    "today": "Hari ini",
+    "price": "Masukan {{input}} · Keluaran {{output}} per juta token"
   },
   "usageViews": {
     "signedOut": "Sudah keluar",

@@ -21398,7 +21398,8 @@
   "usageSummary": {
     "input": "Eingabe",
     "output": "Ausgabe",
-    "today": "Heute"
+    "today": "Heute",
+    "price": "Eingabe {{input}} · Ausgabe {{output}} pro Million Tokens"
   },
   "usageViews": {
     "signedOut": "Abgemeldet",

@@ -19657,6 +19657,7 @@ export const enRest = {
     input: "Input",
     output: "Output",
     today: "Today",
+    price: "Input {{input}} · Output {{output}} per million tokens",
   },
   usageViews: {
     signedOut: "Signed out",

@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import type { UsageModelShare, UsageSummary } from "../api/types";
-import { formatDecimal, formatTokensShort, shortModel } from "./format";
+import { formatTokensShort, shortModel } from "./format";
 
 /**
  * One conversation's, task's or sidebar section's use in words: "12,4 mil tokens · ≈ US$ 0,04". The apps keep it
@@ -48,12 +48,12 @@ export function usageModelAmount(t: TFunction, locale: string, model: UsageModel
   return [tokens, money].filter(Boolean).join(" · ");
 }
 
-/** "US$ 0,07 / 0,281 per million tokens", the applied list price, or null when the model has none. */
+/** "Entrada US$ 0,07 · Saída US$ 0,28 por milhão de tokens", the applied list price, or null. */
 export function usagePriceLine(t: TFunction, model: Pick<UsageModelShare, "price">, locale = "en-US"): string | null {
   if (!model.price) return null;
-  return t("newAgent.price", {
-    input: formatDecimal(locale, model.price.input),
-    output: formatDecimal(locale, model.price.output),
+  return t("usageSummary.price", {
+    input: formatUsageUsd(locale, model.price.input),
+    output: formatUsageUsd(locale, model.price.output),
   });
 }
 

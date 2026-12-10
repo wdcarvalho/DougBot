@@ -21335,7 +21335,8 @@
   "usageSummary": {
     "input": "Giriş",
     "output": "Çıkış",
-    "today": "Bugün"
+    "today": "Bugün",
+    "price": "Giriş {{input}} · Çıkış {{output}} / milyon token"
   },
   "usageViews": {
     "signedOut": "Oturum kapatıldı",

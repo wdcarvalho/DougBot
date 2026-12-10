@@ -20744,7 +20744,8 @@
   "usageSummary": {
     "input": "入力",
     "output": "出力",
-    "today": "今日"
+    "today": "今日",
+    "price": "入力 {{input}} · 出力 {{output}} / 100万トークン"
   },
   "usageViews": {
     "signedOut": "ログアウト済み",

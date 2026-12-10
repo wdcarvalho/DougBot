@@ -20858,7 +20858,8 @@
   "usageSummary": {
     "input": "输入",
     "output": "输出",
-    "today": "今天"
+    "today": "今天",
+    "price": "输入 {{input}} · 输出 {{output}} / 百万令牌"
   },
   "usageViews": {
     "signedOut": "已退出登录",
